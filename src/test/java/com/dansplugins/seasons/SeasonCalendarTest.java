@@ -100,6 +100,60 @@ class SeasonCalendarTest {
     }
 
     @Test
+    void nextDayRejectsDayBeyondSeasonLength() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> uneven().nextDay(new CalendarDate(Season.SUMMER, 5)));
+        assertTrue(e.getMessage().contains("summer day 5"), e.getMessage());
+    }
+
+    @Test
+    void oneDaySeasonsGiveEachSeasonOneDayOfTheYear() {
+        Map<Season, Integer> days = new EnumMap<>(Season.class);
+        for (Season season : Season.values()) {
+            days.put(season, 1);
+        }
+        SeasonCalendar calendar = new SeasonCalendar(days);
+        assertEquals(4, calendar.yearLength());
+        assertEquals(new CalendarDate(Season.SUMMER, 1), calendar.dateOf(2));
+        assertEquals(4, calendar.dayOfYear(new CalendarDate(Season.WINTER, 1)));
+        assertEquals(new CalendarDate(Season.AUTUMN, 1), calendar.nextDay(new CalendarDate(Season.SUMMER, 1)));
+        assertEquals(CalendarDate.startOfYear(), calendar.nextDay(new CalendarDate(Season.WINTER, 1)));
+    }
+
+    @Test
+    void defaultYearPutsAutumnDaySevenOnDaySixtyThree() {
+        // The example reply in COMMANDS.md: "It is autumn, day 7 of 28 (day 63 of 112 in the year)."
+        SeasonCalendar calendar = SeasonCalendar.fromConfig(new YamlConfiguration());
+        assertEquals(112, calendar.yearLength());
+        assertEquals(63, calendar.dayOfYear(new CalendarDate(Season.AUTUMN, 7)));
+    }
+
+    @Test
+    void constructorKeepsItsOwnCopyOfTheLengths() {
+        Map<Season, Integer> days = new EnumMap<>(Season.class);
+        for (Season season : Season.values()) {
+            days.put(season, 7);
+        }
+        SeasonCalendar calendar = new SeasonCalendar(days);
+        days.put(Season.SPRING, 50);
+        days.remove(Season.WINTER);
+        assertEquals(7, calendar.daysIn(Season.SPRING));
+        assertEquals(7, calendar.daysIn(Season.WINTER));
+        assertEquals(28, calendar.yearLength());
+    }
+
+    @Test
+    void constructorRejectsNegativeLengthAndNamesTheSeason() {
+        Map<Season, Integer> days = new EnumMap<>(Season.class);
+        for (Season season : Season.values()) {
+            days.put(season, 7);
+        }
+        days.put(Season.AUTUMN, -3);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> new SeasonCalendar(days));
+        assertTrue(e.getMessage().contains("autumn"), e.getMessage());
+    }
+
+    @Test
     void clampKeepsSeasonAndShortensDayToSeasonLength() {
         assertEquals(new CalendarDate(Season.SPRING, 3), uneven().clamp(new CalendarDate(Season.SPRING, 20)));
     }
@@ -155,6 +209,33 @@ class SeasonCalendarTest {
         YamlConfiguration text = new YamlConfiguration();
         text.set("calendar.days-per-season.autumn", "long");
         assertThrows(IllegalArgumentException.class, () -> SeasonCalendar.fromConfig(text));
+    }
+
+    @Test
+    void fromConfigRejectsFractionalLengthRatherThanRoundingIt() {
+        YamlConfiguration fraction = new YamlConfiguration();
+        fraction.set("calendar.days-per-season.spring", 2.5);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> SeasonCalendar.fromConfig(fraction));
+        assertTrue(e.getMessage().contains("calendar.days-per-season.spring"), e.getMessage());
+        assertTrue(e.getMessage().contains("'2.5'"), e.getMessage());
+    }
+
+    @Test
+    void fromConfigRejectsNegativeLengthAndQuotesTheValue() {
+        YamlConfiguration negative = new YamlConfiguration();
+        negative.set("calendar.days-per-season.winter", -4);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> SeasonCalendar.fromConfig(negative));
+        assertTrue(e.getMessage().contains("calendar.days-per-season.winter"), e.getMessage());
+        assertTrue(e.getMessage().contains("'-4'"), e.getMessage());
+    }
+
+    @Test
+    void fromConfigAcceptsALengthOfOneDay() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("calendar.days-per-season.summer", 1);
+        assertEquals(1, SeasonCalendar.fromConfig(config).daysIn(Season.SUMMER));
     }
 
     @Test
