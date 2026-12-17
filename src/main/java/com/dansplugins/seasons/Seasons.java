@@ -42,7 +42,10 @@ public final class Seasons extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         try {
-            ConfigFile.requireReadable(new File(getDataFolder(), CONFIG_FILE_NAME));
+            File configFile = new File(getDataFolder(), CONFIG_FILE_NAME);
+            for (String key : ConfigFile.requireReadable(configFile)) {
+                getLogger().warning(ConfigFile.unknownKeyWarning(configFile, key));
+            }
             calendar = SeasonCalendar.fromConfig(getConfig());
             store = new CalendarStore(new File(getDataFolder(), DATA_FILE_NAME));
             date = store.load(calendar);

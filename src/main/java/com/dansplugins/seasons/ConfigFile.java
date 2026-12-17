@@ -6,6 +6,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
@@ -27,26 +28,30 @@ final class ConfigFile {
     }
 
     /**
-     * Throws if the file is not valid YAML, or holds a top-level key that names no section. Nothing
-     * ever reads such a key, so a misspelt section would otherwise be ignored without a word. An
-     * empty file is valid: every key is simply missing.
+     * Throws if the file is not valid YAML. An empty file is valid: every key is simply missing.
      *
-     * @throws IOException if the file cannot be read or parsed, or holds an unknown top-level key;
-     *         the message names the file
+     * @return the top-level keys that name no section, in file order. Nothing ever reads such a key,
+     *         so a misspelt section is ignored and its settings use their defaults; the caller should
+     *         say so.
+     * @throws IOException if the file cannot be read or parsed; the message names the file
      */
-    static void requireReadable(File file) throws IOException {
+    static List<String> requireReadable(File file) throws IOException {
         YamlConfiguration yaml = new YamlConfiguration();
         try {
             yaml.load(file);
         } catch (IOException | InvalidConfigurationException e) {
             throw new IOException("Could not read " + file + ": " + e.getMessage(), e);
         }
-        for (String key : yaml.getKeys(false)) {
-            if (!SECTIONS.contains(key)) {
-                throw new IOException("Could not use " + file + ": " + key + " is not a setting. Use "
-                        + String.join(", ", SECTIONS) + ".");
-            }
-        }
+        List<String> unknown = new ArrayList<>(yaml.getKeys(false));
+        unknown.removeAll(SECTIONS);
+        return unknown;
+    }
+
+    /** The console warning for a top-level key that {@link #requireReadable} returned. */
+    static String unknownKeyWarning(File file, String key) {
+        return file + ": " + key + " is not a setting and is ignored. A setting meant by it uses its"
+                + " default, and a saved date past the end of a default-length season is moved back."
+                + " The sections are " + String.join(", ", SECTIONS) + ".";
     }
 
     /**
