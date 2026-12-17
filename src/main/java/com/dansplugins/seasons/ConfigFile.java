@@ -7,6 +7,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
 import java.io.IOException;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Checks that {@code config.yml} can be read before it is used.
@@ -18,19 +19,33 @@ import java.util.Collection;
  */
 final class ConfigFile {
 
+    /** Every top-level key of {@code config.yml}. */
+    private static final List<String> SECTIONS =
+            List.of("calendar", "growth", "weather", "announcement", "day-length");
+
     private ConfigFile() {
     }
 
     /**
-     * Throws if the file is not valid YAML. An empty file is valid: every key is simply missing.
+     * Throws if the file is not valid YAML, or holds a top-level key that names no section. Nothing
+     * ever reads such a key, so a misspelt section would otherwise be ignored without a word. An
+     * empty file is valid: every key is simply missing.
      *
-     * @throws IOException if the file cannot be read or parsed; the message names the file
+     * @throws IOException if the file cannot be read or parsed, or holds an unknown top-level key;
+     *         the message names the file
      */
     static void requireReadable(File file) throws IOException {
+        YamlConfiguration yaml = new YamlConfiguration();
         try {
-            new YamlConfiguration().load(file);
+            yaml.load(file);
         } catch (IOException | InvalidConfigurationException e) {
             throw new IOException("Could not read " + file + ": " + e.getMessage(), e);
+        }
+        for (String key : yaml.getKeys(false)) {
+            if (!SECTIONS.contains(key)) {
+                throw new IOException("Could not use " + file + ": " + key + " is not a setting. Use "
+                        + String.join(", ", SECTIONS) + ".");
+            }
         }
     }
 

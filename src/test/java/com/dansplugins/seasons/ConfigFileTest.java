@@ -62,6 +62,34 @@ class ConfigFileTest {
         assertThrows(IOException.class, () -> ConfigFile.requireReadable(file));
     }
 
+    private void assertTopLevelKeyRejected(String yaml, String key) throws IOException {
+        File file = write(yaml);
+        IOException e = assertThrows(IOException.class, () -> ConfigFile.requireReadable(file), yaml);
+        assertTrue(e.getMessage().contains(file.toString()), e.getMessage());
+        assertTrue(e.getMessage().contains(key + " is not a setting"), e.getMessage());
+    }
+
+    @Test
+    void misspeltSectionIsRejectedNamingTheFileAndTheKey() throws IOException {
+        assertTopLevelKeyRejected("calender:\n  days-per-season:\n    summer: 90\n", "calender");
+        assertTopLevelKeyRejected("Growth:\n  multiplier:\n    winter: 0\n", "Growth");
+    }
+
+    /** With nothing left inside it, {@code calendar} reads as missing, so only the stray key shows the mistake. */
+    @Test
+    void sectionMovedOutToTheTopLevelIsRejected() throws IOException {
+        assertTopLevelKeyRejected("calendar:\ndays-per-season:\n  summer: 90\n", "days-per-season");
+    }
+
+    @Test
+    void everyShippedSectionIsAccepted() throws IOException {
+        try (InputStream in = ConfigFileTest.class.getClassLoader().getResourceAsStream("config.yml")) {
+            assertNotNull(in, "config.yml must be on the classpath");
+            File file = write(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            assertDoesNotThrow(() -> ConfigFile.requireReadable(file));
+        }
+    }
+
     /** A configuration set up as {@code JavaPlugin#getConfig} does, with the jar's file as defaults. */
     private static YamlConfiguration withShippedDefaults(String yaml) throws Exception {
         YamlConfiguration config = new YamlConfiguration();
