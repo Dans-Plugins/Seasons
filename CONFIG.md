@@ -6,6 +6,8 @@ If the file is not valid YAML (a tab used for indentation, for example), the plu
 
 The same happens if `calendar`, `growth`, `weather`, `announcement`, `day-length` or a section inside them is given a plain value instead of its keys (`days-per-season: 60`), or holds a key that is not in the tables below (`fall`, `Summer`, or a key indented one level too shallow). The console names the offending path. Keys are case-sensitive, and the season names are `spring`, `summer`, `autumn` and `winter`.
 
+Any other top-level key, such as a misspelt section (`calender`), is ignored, and the console warns about it at every start. The plugin still enables, and the settings meant by that key use their defaults. For `calendar` this matters: a saved date past the end of a default-length season is moved back, and the new date is saved. Fix the key before relying on the date.
+
 ## Calendar
 
 | Key | Default | Description |

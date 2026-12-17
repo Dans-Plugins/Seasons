@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -60,6 +61,36 @@ class ConfigFileTest {
     void missingFileIsRejected() {
         File file = new File(dir, "config.yml");
         assertThrows(IOException.class, () -> ConfigFile.requireReadable(file));
+    }
+
+    /** The file still loads, and the one stray key is reported with the file's name. */
+    private void assertTopLevelKeyReported(String yaml, String key) throws IOException {
+        File file = write(yaml);
+        assertEquals(List.of(key), ConfigFile.requireReadable(file), yaml);
+        String warning = ConfigFile.unknownKeyWarning(file, key);
+        assertTrue(warning.contains(file.toString()), warning);
+        assertTrue(warning.contains(key + " is not a setting"), warning);
+    }
+
+    @Test
+    void misspeltSectionIsReportedNamingTheFileAndTheKey() throws IOException {
+        assertTopLevelKeyReported("calender:\n  days-per-season:\n    summer: 90\n", "calender");
+        assertTopLevelKeyReported("Growth:\n  multiplier:\n    winter: 0\n", "Growth");
+    }
+
+    /** With nothing left inside it, {@code calendar} reads as missing, so only the stray key shows the mistake. */
+    @Test
+    void sectionMovedOutToTheTopLevelIsReported() throws IOException {
+        assertTopLevelKeyReported("calendar:\ndays-per-season:\n  summer: 90\n", "days-per-season");
+    }
+
+    @Test
+    void everyShippedSectionIsAccepted() throws IOException {
+        try (InputStream in = ConfigFileTest.class.getClassLoader().getResourceAsStream("config.yml")) {
+            assertNotNull(in, "config.yml must be on the classpath");
+            File file = write(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            assertEquals(List.of(), ConfigFile.requireReadable(file));
+        }
     }
 
     /** A configuration set up as {@code JavaPlugin#getConfig} does, with the jar's file as defaults. */
